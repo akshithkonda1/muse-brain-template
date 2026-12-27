@@ -201,6 +201,83 @@ final class BrainStore: ObservableObject {
             .sorted { $0.count > $1.count }
     }
 
+    // MARK: - Muse surfaces + quality (docs/muse-features.md)
+
+    /// Muse's surfaces, in display order: key + label.
+    static let museSurfaces: [(key: String, label: String)] = [
+        ("memory", "Memory & topics"), ("people", "People & groups"),
+        ("goals", "Goals & tracking"), ("spaces", "Spaces & library"),
+        ("feed", "Feed & ideas"), ("connections", "Connections & sharing"),
+        ("chats", "Chats & channels"), ("skills", "Skills & connectors"),
+        ("automation", "Automations & proactivity"),
+        ("devices", "Devices & surfaces"),
+    ]
+
+    /// Which Muse surface a note belongs to: frontmatter
+    /// `surface:` / `type:` first, then tags (mirrors scan.py).
+    func surface(for note: Note) -> String {
+        let typeMap: [String: String] = [
+            "goal": "goals", "tracked-item": "goals", "space": "spaces",
+            "artifact": "spaces", "feed-brief": "feed", "idea": "feed",
+            "person": "people", "group": "people",
+            "connection": "connections", "side-chat": "chats",
+            "connector": "skills", "skill": "skills",
+            "automation": "automation", "cron": "automation",
+            "hook": "automation", "device": "devices",
+        ]
+        for rawLine in note.text.components(separatedBy: .newlines).prefix(12) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("surface:") || line.hasPrefix("type:") {
+                let value = line.split(separator: ":", maxSplits: 1)
+                    .last.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
+                if let mapped = typeMap[value] { return mapped }
+                if Self.museSurfaces.contains(where: { $0.key == value }) {
+                    return value
+                }
+            }
+        }
+        let tagMap: [String: String] = [
+            "people": "people", "goals": "goals", "spaces": "spaces",
+            "feed": "feed", "ideas": "feed", "connections": "connections",
+            "chats": "chats", "skills": "skills", "connectors": "skills",
+            "automation": "automation", "devices": "devices",
+            "projects": "spaces", "money": "goals",
+        ]
+        for tag in note.tags {
+            if let mapped = tagMap[tag] { return mapped }
+        }
+        return "memory"
+    }
+
+    /// Every Muse surface with how many notes model it (0 = a gap).
+    func knowsSurfaces() -> [(key: String, label: String, count: Int, withSource: Int)] {
+        var rows: [(key: String, label: String, count: Int, withSource: Int)] = []
+        for surface in Self.museSurfaces {
+            let members: [Note] = notes.filter { self.surface(for: $0) == surface.key }
+            let sourced: Int = members.filter { !sources(for: $0).isEmpty }.count
+            rows.append((key: surface.key, label: surface.label,
+                         count: members.count, withSource: sourced))
+        }
+        return rows
+    }
+
+    /// Note quality 0-100, same blend as ml/insights.py: source,
+    /// links, substance, freshness. A review prompt, not a verdict.
+    func quality(for note: Note) -> Int {
+        var score = 0.0
+        let hasSource = !sources(for: note).isEmpty
+            && !note.text.contains("[source needed]")
+        if hasSource { score += 35 }
+        let degree = note.links.count + (incoming[note.stem] ?? []).count
+        if degree > 0 { score += 25 }
+        let words = note.text.split(separator: " ").count
+        score += 20 * min(1.0, Double(words) / 120)
+        let ageDays = Date().timeIntervalSince(note.modified) / 86400
+        if ageDays <= 30 { score += 20 }
+        else if ageDays < 180 { score += 20 * (1 - (ageDays - 30) / 150) }
+        return Int(score.rounded())
+    }
+
     // MARK: - Search (delegates to the index)
 
     func search(_ query: String, top: Int = 8) -> [(note: Note, score: Double, bm25: Double, cosine: Double)] {

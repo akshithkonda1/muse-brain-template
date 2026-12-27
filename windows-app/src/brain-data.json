@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-10T23:43:40.955342+00:00",
+ "generated": "2026-12-27T22:31:54.770161+00:00",
  "profile": {
   "owner": "Demo",
   "display_name": "Demo",
@@ -21,18 +21,29 @@
      "(Source: example — no source, do not treat as fact.)"
     ],
     "source_needed": false,
-    "degree": 3,
+    "degree": 5,
     "links": [
      "example-person"
     ],
     "incoming": [
+     "example-goal",
      "example-person",
+     "example-space",
      "walrus-second-brain-post"
     ],
     "cluster": {
-     "index": 0,
-     "label": "never, garden, person"
-    }
+     "index": 3,
+     "label": "app, yet, decision"
+    },
+    "surface": "feed",
+    "type": "",
+    "status": "",
+    "quality": 97,
+    "stale": false,
+    "flags": [],
+    "bridge": 0.2889,
+    "entities": [],
+    "suggested_tags": []
    },
    {
     "stem": "example-person",
@@ -48,17 +59,137 @@
      "(Source: example.)"
     ],
     "source_needed": false,
-    "degree": 2,
+    "degree": 4,
     "links": [
      "example-project"
     ],
     "incoming": [
+     "example-connection",
+     "example-goal",
      "example-project"
     ],
     "cluster": {
      "index": 0,
-     "label": "never, garden, person"
-    }
+     "label": "space, connection, never"
+    },
+    "surface": "people",
+    "type": "",
+    "status": "",
+    "quality": 94,
+    "stale": false,
+    "flags": [],
+    "bridge": 0.1,
+    "entities": [
+     "Ask Jordan"
+    ],
+    "suggested_tags": []
+   },
+   {
+    "stem": "example-space",
+    "title": "Example Space — Garden Tracker page",
+    "tags": [
+     "spaces"
+    ],
+    "area": "Spaces & library",
+    "area_tag": "spaces",
+    "excerpt": "--- type: space surface: spaces status: active visibility: private source: example — fictional, not a real Space ---",
+    "sources": [
+     "(Source: example — no source, do not treat as fact.)"
+    ],
+    "source_needed": false,
+    "degree": 4,
+    "links": [
+     "example-connection",
+     "example-goal",
+     "example-project"
+    ],
+    "incoming": [
+     "example-connection"
+    ],
+    "cluster": {
+     "index": 0,
+     "label": "space, connection, never"
+    },
+    "surface": "spaces",
+    "type": "space",
+    "status": "active",
+    "quality": 97,
+    "stale": false,
+    "flags": [],
+    "bridge": 0.1,
+    "entities": [],
+    "suggested_tags": []
+   },
+   {
+    "stem": "example-connection",
+    "title": "Example connection — Jordan Lee",
+    "tags": [
+     "connections",
+     "people"
+    ],
+    "area": "Connections & sharing",
+    "area_tag": "connections",
+    "excerpt": "--- type: connection surface: connections status: active source: example — fictional, not a real connection ---",
+    "sources": [
+     "(Source: example — no source, do not treat as fact.)"
+    ],
+    "source_needed": false,
+    "degree": 3,
+    "links": [
+     "example-person",
+     "example-space"
+    ],
+    "incoming": [
+     "example-space"
+    ],
+    "cluster": {
+     "index": 0,
+     "label": "space, connection, never"
+    },
+    "surface": "connections",
+    "type": "connection",
+    "status": "active",
+    "quality": 94,
+    "stale": false,
+    "flags": [],
+    "bridge": 0.0222,
+    "entities": [],
+    "suggested_tags": []
+   },
+   {
+    "stem": "example-goal",
+    "title": "Example goal — grow the community garden",
+    "tags": [
+     "goals"
+    ],
+    "area": "Goals",
+    "area_tag": "goals",
+    "excerpt": "--- type: goal surface: goals status: active source: example — fictional, not a real goal ---",
+    "sources": [
+     "(Source: example — no source, do not treat as fact.)"
+    ],
+    "source_needed": false,
+    "degree": 3,
+    "links": [
+     "example-person",
+     "example-project"
+    ],
+    "incoming": [
+     "example-space"
+    ],
+    "cluster": {
+     "index": 2,
+     "label": "goal, goals, grow"
+    },
+    "surface": "goals",
+    "type": "goal",
+    "status": "active",
+    "quality": 96,
+    "stale": false,
+    "flags": [],
+    "bridge": 0.0222,
+    "entities": [],
+    "suggested_tags": []
    },
    {
     "stem": "walrus-second-brain-post",
@@ -82,7 +213,16 @@
     "cluster": {
      "index": 1,
      "label": "map, md, second"
-    }
+    },
+    "surface": "memory",
+    "type": "",
+    "status": "",
+    "quality": 97,
+    "stale": false,
+    "flags": [],
+    "bridge": 0,
+    "entities": [],
+    "suggested_tags": []
    },
    {
     "stem": "second-brain-pattern",
@@ -101,7 +241,25 @@
     "cluster": {
      "index": 1,
      "label": "map, md, second"
-    }
+    },
+    "surface": "memory",
+    "type": "",
+    "status": "",
+    "quality": 37,
+    "stale": false,
+    "flags": [
+     "no source",
+     "quiet"
+    ],
+    "bridge": 0,
+    "entities": [
+     "LLM",
+     "API",
+     "COG",
+     "RAG",
+     "SHA"
+    ],
+    "suggested_tags": []
    }
   ],
   "areas": [
@@ -110,9 +268,30 @@
     "label": "Brain & method",
     "count": 2,
     "with_source": 1,
+    "avg_quality": 67,
     "topics": [
      "walrus-second-brain-post",
      "second-brain-pattern"
+    ]
+   },
+   {
+    "tag": "connections",
+    "label": "Connections & sharing",
+    "count": 1,
+    "with_source": 1,
+    "avg_quality": 94,
+    "topics": [
+     "example-connection"
+    ]
+   },
+   {
+    "tag": "goals",
+    "label": "Goals",
+    "count": 1,
+    "with_source": 1,
+    "avg_quality": 96,
+    "topics": [
+     "example-goal"
     ]
    },
    {
@@ -120,6 +299,7 @@
     "label": "Ideas",
     "count": 1,
     "with_source": 1,
+    "avg_quality": 97,
     "topics": [
      "example-project"
     ]
@@ -129,21 +309,338 @@
     "label": "People",
     "count": 1,
     "with_source": 1,
+    "avg_quality": 94,
     "topics": [
      "example-person"
     ]
+   },
+   {
+    "tag": "spaces",
+    "label": "Spaces & library",
+    "count": 1,
+    "with_source": 1,
+    "avg_quality": 97,
+    "topics": [
+     "example-space"
+    ]
+   }
+  ],
+  "surfaces": [
+   {
+    "key": "memory",
+    "label": "Memory & topics",
+    "blurb": "Durable facts, preferences, boundaries",
+    "count": 2,
+    "with_source": 1,
+    "topics": [
+     "walrus-second-brain-post",
+     "second-brain-pattern"
+    ]
+   },
+   {
+    "key": "people",
+    "label": "People & groups",
+    "blurb": "Relationship pages, ranked by closeness",
+    "count": 1,
+    "with_source": 1,
+    "topics": [
+     "example-person"
+    ]
+   },
+   {
+    "key": "goals",
+    "label": "Goals & tracking",
+    "blurb": "Outcomes, subgoals, tracked commitments",
+    "count": 1,
+    "with_source": 1,
+    "topics": [
+     "example-goal"
+    ]
+   },
+   {
+    "key": "spaces",
+    "label": "Spaces & library",
+    "blurb": "Built pages, apps, documents — live state",
+    "count": 1,
+    "with_source": 1,
+    "topics": [
+     "example-space"
+    ]
+   },
+   {
+    "key": "feed",
+    "label": "Feed & ideas",
+    "blurb": "The brief, taste, acted-on ideas",
+    "count": 1,
+    "with_source": 1,
+    "topics": [
+     "example-project"
+    ]
+   },
+   {
+    "key": "connections",
+    "label": "Connections & sharing",
+    "blurb": "Muse Network, sharing rules",
+    "count": 1,
+    "with_source": 1,
+    "topics": [
+     "example-connection"
+    ]
+   },
+   {
+    "key": "chats",
+    "label": "Chats & channels",
+    "blurb": "Main chat, side chats, messaging channels",
+    "count": 0,
+    "with_source": 0,
+    "topics": []
+   },
+   {
+    "key": "skills",
+    "label": "Skills & connectors",
+    "blurb": "Playbooks and services Muse can reach",
+    "count": 0,
+    "with_source": 0,
+    "topics": []
+   },
+   {
+    "key": "automation",
+    "label": "Automations & proactivity",
+    "blurb": "Crons, hooks, proactive editions",
+    "count": 0,
+    "with_source": 0,
+    "topics": []
+   },
+   {
+    "key": "devices",
+    "label": "Devices & surfaces",
+    "blurb": "Paired devices, apps, widgets, voice",
+    "count": 0,
+    "with_source": 0,
+    "topics": []
    }
   ],
   "coverage": {
-   "total": 4,
-   "with_source": 3,
+   "total": 7,
+   "with_source": 6,
    "source_needed": 0,
-   "linked": 3,
-   "quiet": 1
+   "linked": 6,
+   "quiet": 1,
+   "source_coverage_pct": 86,
+   "avg_quality": 87,
+   "stale": 0,
+   "surfaces_modelled": 6,
+   "surfaces_total": 10
+  }
+ },
+ "insights": {
+  "entities": [
+   {
+    "name": "LLM",
+    "mentions": 2,
+    "notes": [
+     "second-brain-pattern"
+    ]
+   },
+   {
+    "name": "API",
+    "mentions": 1,
+    "notes": [
+     "second-brain-pattern"
+    ]
+   },
+   {
+    "name": "Ask Jordan",
+    "mentions": 1,
+    "notes": [
+     "example-person"
+    ]
+   },
+   {
+    "name": "COG",
+    "mentions": 1,
+    "notes": [
+     "second-brain-pattern"
+    ]
+   },
+   {
+    "name": "RAG",
+    "mentions": 1,
+    "notes": [
+     "second-brain-pattern"
+    ]
+   },
+   {
+    "name": "SHA",
+    "mentions": 1,
+    "notes": [
+     "second-brain-pattern"
+    ]
+   },
+   {
+    "name": "VPS",
+    "mentions": 1,
+    "notes": [
+     "second-brain-pattern"
+    ]
+   }
+  ],
+  "bridges": [
+   {
+    "stem": "example-project",
+    "betweenness": 0.2889,
+    "degree": 4
+   },
+   {
+    "stem": "example-person",
+    "betweenness": 0.1,
+    "degree": 3
+   },
+   {
+    "stem": "example-space",
+    "betweenness": 0.1,
+    "degree": 3
+   },
+   {
+    "stem": "example-connection",
+    "betweenness": 0.0222,
+    "degree": 2
+   },
+   {
+    "stem": "example-goal",
+    "betweenness": 0.0222,
+    "degree": 3
+   }
+  ],
+  "quality": {
+   "example-connection": {
+    "stem": "example-connection",
+    "quality": 94,
+    "words": 85,
+    "degree": 3,
+    "has_source": true,
+    "source_needed": false,
+    "age_days": 0,
+    "stale": false,
+    "flags": []
+   },
+   "example-goal": {
+    "stem": "example-goal",
+    "quality": 96,
+    "words": 99,
+    "degree": 3,
+    "has_source": true,
+    "source_needed": false,
+    "age_days": 0,
+    "stale": false,
+    "flags": []
+   },
+   "example-person": {
+    "stem": "example-person",
+    "quality": 94,
+    "words": 98,
+    "degree": 4,
+    "has_source": true,
+    "source_needed": false,
+    "age_days": 49,
+    "stale": false,
+    "flags": []
+   },
+   "example-project": {
+    "stem": "example-project",
+    "quality": 97,
+    "words": 144,
+    "degree": 5,
+    "has_source": true,
+    "source_needed": false,
+    "age_days": 49,
+    "stale": false,
+    "flags": []
+   },
+   "example-space": {
+    "stem": "example-space",
+    "quality": 97,
+    "words": 100,
+    "degree": 4,
+    "has_source": true,
+    "source_needed": false,
+    "age_days": 0,
+    "stale": false,
+    "flags": []
+   },
+   "walrus-second-brain-post": {
+    "stem": "walrus-second-brain-post",
+    "quality": 97,
+    "words": 154,
+    "degree": 1,
+    "has_source": true,
+    "source_needed": false,
+    "age_days": 49,
+    "stale": false,
+    "flags": []
+   },
+   "second-brain-pattern": {
+    "stem": "second-brain-pattern",
+    "quality": 37,
+    "words": 457,
+    "degree": 0,
+    "has_source": false,
+    "source_needed": false,
+    "age_days": 49,
+    "stale": false,
+    "flags": [
+     "no source",
+     "quiet"
+    ]
+   }
+  },
+  "suggested_tags": {},
+  "summary": {
+   "notes": 7,
+   "avg_quality": 87,
+   "source_coverage_pct": 86,
+   "stale": 0,
+   "quiet": 1,
+   "source_needed": 0
   }
  },
  "source": "Markdown brain (notes/ + wiki/) via scan.py + ml/search.py",
  "notes": [
+  {
+   "stem": "example-connection",
+   "title": "Example connection — Jordan Lee",
+   "tags": [
+    "connections",
+    "people"
+   ],
+   "links": [
+    "example-person",
+    "example-space"
+   ],
+   "text": "---\ntype: connection\nsurface: connections\nstatus: active\nsource: example — fictional, not a real connection\n---\n# Example connection — Jordan Lee\n\n> EXAMPLE NOTE — fictional connection. Names here are placeholders,\n> never real people.\n\nCollaborating on the community garden with [[example-person]].\n(Source: example — no source, do not treat as fact.)\n\n## Sharing rules\n\n- What they can see: [[example-space]] only, once shared.\n- What stays private: everything else, by default.\n- Approvals: drafts are approved before anything is sent.\n\nTags: #connections #people\n",
+   "area": "notes",
+   "mtime": 1798410702.5541353,
+   "incoming": [
+    "example-space"
+   ]
+  },
+  {
+   "stem": "example-goal",
+   "title": "Example goal — grow the community garden",
+   "tags": [
+    "goals"
+   ],
+   "links": [
+    "example-person",
+    "example-project"
+   ],
+   "text": "---\ntype: goal\nsurface: goals\nstatus: active\nsource: example — fictional, not a real goal\n---\n# Example goal — grow the community garden\n\n> EXAMPLE NOTE — fictional goal, made up to show the shape of a\n> goal note. Replace it with your own first real goal.\n\nKeep the shared plot planted through the season, with [[example-person]]\ntending alternate weeks. (Source: example — no source, do not treat\nas fact.)\n\n## Progress\n\n- Example entry: beds planned with [[example-project]].\n\n## Open threads\n\n- [ ] Pick the planting dates and record them with a source.\n\nTags: #goals\n",
+   "area": "notes",
+   "mtime": 1798410702.5511487,
+   "incoming": [
+    "example-space"
+   ]
+  },
   {
    "stem": "example-person",
    "title": "Example person — Jordan Lee",
@@ -157,6 +654,8 @@
    "area": "notes",
    "mtime": 1794184127.2738082,
    "incoming": [
+    "example-connection",
+    "example-goal",
     "example-project"
    ]
   },
@@ -174,8 +673,28 @@
    "area": "notes",
    "mtime": 1794184127.2785811,
    "incoming": [
+    "example-goal",
     "example-person",
+    "example-space",
     "walrus-second-brain-post"
+   ]
+  },
+  {
+   "stem": "example-space",
+   "title": "Example Space — Garden Tracker page",
+   "tags": [
+    "spaces"
+   ],
+   "links": [
+    "example-connection",
+    "example-goal",
+    "example-project"
+   ],
+   "text": "---\ntype: space\nsurface: spaces\nstatus: active\nvisibility: private\nsource: example — fictional, not a real Space\n---\n# Example Space — Garden Tracker page\n\n> EXAMPLE NOTE — fictional Space, made up to show the shape of a\n> Space note. The note points at the Space; live data stays there.\n\nA page Muse built to track plantings for [[example-project]].\n(Source: example — no source, do not treat as fact.)\n\n## State\n\n- Stateful: holds planting dates. Placement: Library.\n  Sharing: private. Linked goal: [[example-goal]].\n\n## Open threads\n\n- [ ] Decide whether to share it with [[example-connection]].\n\nTags: #spaces\n",
+   "area": "notes",
+   "mtime": 1798410702.5526872,
+   "incoming": [
+    "example-connection"
    ]
   },
   {
@@ -207,29 +726,42 @@
   }
  ],
  "positions": {
+  "example-connection": [
+   561.9,
+   269.9
+  ],
+  "example-goal": [
+   317.1,
+   248.7
+  ],
   "example-person": [
-   558.5,
-   262.8
+   476.0,
+   260.4
   ],
   "example-project": [
-   480.0,
-   257.3
+   405.4,
+   177.9
+  ],
+  "example-space": [
+   491.2,
+   231.8
   ],
   "walrus-second-brain-post": [
-   310.0,
-   257.7
+   400.6,
+   334.3
   ],
   "second-brain-pattern": [
-   251.1,
-   262.3
+   396.7,
+   388.0
   ]
  },
  "clusters": [
   {
-   "label": "never, garden, person",
+   "label": "space, connection, never",
    "members": [
+    "example-connection",
     "example-person",
-    "example-project"
+    "example-space"
    ]
   },
   {
@@ -237,6 +769,18 @@
    "members": [
     "walrus-second-brain-post",
     "second-brain-pattern"
+   ]
+  },
+  {
+   "label": "goal, goals, grow",
+   "members": [
+    "example-goal"
+   ]
+  },
+  {
+   "label": "app, yet, decision",
+   "members": [
+    "example-project"
    ]
   }
  ],
@@ -251,21 +795,39 @@
   "#6366F1"
  ],
  "clusterIndex": {
+  "example-connection": 0,
   "example-person": 0,
-  "example-project": 0,
+  "example-space": 0,
   "walrus-second-brain-post": 1,
-  "second-brain-pattern": 1
+  "second-brain-pattern": 1,
+  "example-goal": 2,
+  "example-project": 3
  },
  "hubs": [
   {
    "stem": "example-project",
    "title": "Example project — Community Garden Tracker",
-   "degree": 3
+   "degree": 5
   },
   {
    "stem": "example-person",
    "title": "Example person — Jordan Lee",
-   "degree": 2
+   "degree": 4
+  },
+  {
+   "stem": "example-space",
+   "title": "Example Space — Garden Tracker page",
+   "degree": 4
+  },
+  {
+   "stem": "example-connection",
+   "title": "Example connection — Jordan Lee",
+   "degree": 3
+  },
+  {
+   "stem": "example-goal",
+   "title": "Example goal — grow the community garden",
+   "degree": 3
   },
   {
    "stem": "walrus-second-brain-post",
@@ -282,7 +844,7 @@
   {
    "a": "walrus-second-brain-post",
    "b": "second-brain-pattern",
-   "cosine": 0.228,
+   "cosine": 0.302,
    "shared_tags": [
     "brain"
    ]

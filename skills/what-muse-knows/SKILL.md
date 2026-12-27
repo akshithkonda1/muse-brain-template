@@ -3,7 +3,7 @@
 **Trigger:** "brain: knows <topic>" or "brain: what does Muse know about <topic>"
 
 **Purpose:** answer, from the brain's own notes, what Muse knows about a
-topic — and show the sources, so Akshith can check it. This is the
+topic — and show the sources, so you can check it. This is the
 skill behind the "What Muse knows" view that appears after sign-in
 (see `docs/login.md`).
 
@@ -15,7 +15,10 @@ skill behind the "What Muse knows" view that appears after sign-in
 2. Open the top notes. For each one, report:
    - the note's title and its one-line summary (the "what Muse knows"
      line — the first substantive paragraph of the note),
-   - its tags and area (people, projects, money, goals, …),
+   - its tags, area, and Muse surface (memory, people, goals,
+     spaces, feed, connections, chats, skills, automation,
+     devices — see `docs/muse-features.md`), plus its ML quality
+     score and flags when available,
    - its links in and out, and its cluster,
    - its **source trail**: every `Source:` line and `(per …)` line in
      the note, verbatim. If there is no source line, say so plainly

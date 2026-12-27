@@ -2,8 +2,8 @@
 
 Muse has no Claude Code slash-commands, so the Ryven
 `/project:second-brain:*` commands are plain phrases instead.
-Say the phrase in the Muse Brain chat (or any chat with this folder
-loaded); Muse reads the matching skill and follows it.
+Say the phrase in a chat with this folder loaded; Muse reads
+the matching skill and follows it.
 
 | You say | Skill run | What happens |
 |---|---|---|
@@ -11,7 +11,11 @@ loaded); Muse reads the matching skill and follows it.
 | "brain: search <query>" | `skills/search/` | ripgrep + index first, then the matching pages |
 | "brain: ml search <query>" | `skills/ml-search/` | TF-IDF/BM25 ranked search; related, clusters, dups |
 | "brain: login" | — | Open the sign-in screen (see `docs/login.md`) — local-first; "Sign in with Muse" is an honest placeholder until Meta publishes an endpoint |
-| "brain: knows <topic>" | `skills/what-muse-knows/` | What Muse knows about a topic: one-line summary + source trail, from the notes |
+| "brain: knows <topic>" | `skills/what-muse-knows/` | What Muse knows about a topic: one-line summary + source trail, by Muse surface, from the notes |
+| "brain: muse features" | `skills/muse-features/` | Map a Muse surface/object (Space, goal, connection, automation…) into the brain — see `docs/muse-features.md` |
+| "brain: insights" | `skills/ml-search/` | Entities, quality/staleness/source coverage, bridges, suggested tags (`python3 -m ml.insights --all`) |
+| "brain: changes" | `skills/ml-search/` | What changed since the last snapshot (`--changes`; `--save-snapshot` records state) |
+| "brain: export artifact" | — | Run `python3 scripts/export-artifact.py` — one standalone offline HTML artifact + manifest in `dist/`, ready to open or turn into a Muse Space |
 | "brain: related <note>" | `skills/ml-search/` | Notes most related to one note (`--related`) |
 | "brain: suggest links" | `skills/ml-search/` | Unlinked pairs worth linking (`--suggest-links`) |
 | "brain: clusters" | `skills/ml-search/` | Topic clusters from the ML step |
@@ -35,18 +39,18 @@ loaded); Muse reads the matching skill and follows it.
   `search`, REWRITE → `rewrite`, REVIEW → `weekly-review` + `lint`,
   OBSERVE → `log.md` (every run logs one line).
 - There is no background daemon, no cron, no server. Every skill
-  runs because you (or a scheduled Muse run you approved) asked
+  runs because you (or a scheduled Muse run he approved) asked
   it to. The "dream pass" is the weekly review, done by hand.
 - `scan.py` is the one scan command for the `notes/` layer: it walks
   `notes/`, extracts tags and `[[links]]`, regenerates `MAP.md` and
   `dashboard.html`, and prints counts, broken links, and orphans.
-- ML is local-first (added Nov 2026): the `ml/` baseline is stdlib
-  TF-IDF/BM25, no installs, no API calls. Optional local embeddings
-  (`sentence-transformers`) add a second ranking signal and fall
-  back gracefully when absent. Embedding caches live in `ml/.cache/`
-  (gitignored, never committed). `scripts/memory-map.py` is the full
-  memory map: every file, tags, links in/out, ML clusters, sources,
-  stale flags — generated, never hand-edited. It re-runs `scan.py`
-  so MAP.md matches.
+- ML is local-first (added Nov 8, on your instruction): the
+  `ml/` baseline is stdlib TF-IDF/BM25, no installs, no API calls.
+  Optional local embeddings (`sentence-transformers`) add a second
+  ranking signal and fall back gracefully when absent. Embedding
+  caches live in `ml/.cache/` (gitignored, never committed).
+  `scripts/memory-map.py` is the full memory map: every file, tags,
+  links in/out, ML clusters, sources, stale flags — generated, never
+  hand-edited. It re-runs `scan.py` so MAP.md matches.
 - Nothing here calls an API, spends money, or needs a key. Search is
   ripgrep (`rg`) over Markdown; if `rg` is missing, `grep -r` works.

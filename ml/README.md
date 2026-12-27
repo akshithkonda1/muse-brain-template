@@ -1,7 +1,7 @@
 # ML — local-first machine learning for Muse Brain
 
-Added Nov 2026, as an optional layer on the plain-Markdown brain.
-Everything else stays plain Markdown + ripgrep + Git.
+Local-first ML, added Nov 8, 2026. Everything else in the
+brain stays plain Markdown + ripgrep + Git.
 
 ## What it does
 
@@ -15,6 +15,13 @@ Everything else stays plain Markdown + ripgrep + Git.
 | `python3 -m ml.search --conflicts` | Possible tensions — heuristic flag, review by hand |
 | `python3 -m ml.search --all` | Every report (used by the memory map) |
 | `python3 -m ml.embeddings "query"` | Embedding search, if the optional libs are installed |
+| `python3 -m ml.insights --entities` | Capitalized entities ranked by notes mentioning them |
+| `python3 -m ml.insights --quality` | Per-note quality / staleness / source-coverage scoring |
+| `python3 -m ml.insights --bridges` | Bridge notes (betweenness — load-bearing, not just popular) |
+| `python3 -m ml.insights --suggested-tags` | Tags inferred from nearest neighbours |
+| `python3 -m ml.insights --changes` | Added / removed / changed since the last snapshot |
+| `python3 -m ml.insights --save-snapshot` | Record current corpus hash snapshot in `ml/.cache/` |
+| `python3 -m ml.insights --all` | Every insight report (dashboard + memory map use this) |
 
 Run from the repo root. Add `--json` for machine-readable output.
 The Muse trigger is `"brain: ml search <query>"` — see
@@ -22,8 +29,8 @@ The Muse trigger is `"brain: ml search <query>"` — see
 
 ## Why TF-IDF + BM25 first
 
-At small scale an index plus word overlap is enough, and it is
-explainable: every score can be traced to shared words. BM25
+At this scale (44 notes) an index plus word overlap is enough, and
+it is explainable: every score can be traced to shared words. BM25
 handles length differences between short and long notes; TF-IDF
 cosine handles relatedness and clustering. Embeddings are a second
 signal for paraphrase queries ("same idea, different words") where
@@ -59,14 +66,27 @@ link suggestions, duplicates, tensions) and writes them into
 `dashboard.html` match. `MEMORY-MAP.md` is generated — never edit
 it by hand.
 
+## Insights (`ml/insights.py`, added Dec 27, 2026)
+
+Stdlib-only, same privacy rules. Entities are conservative
+pattern matching (multi-word capitalized phrases + acronyms), not
+a named-entity model. Quality is a transparent 0–100 blend —
+source named (35), linked (25), substantive (20), fresh (20) —
+so it can be argued with; the flags matter more than the number.
+Bridges use Brandes betweenness over the `[[link]]` graph.
+Suggested tags come from nearest neighbours' tags. Change
+diffing hashes note contents into `ml/.cache/scan-snapshot.json`
+(gitignored); `--changes` is read-only until you save a snapshot.
+
 ## Limits, stated plainly
 
 - TF-IDF cannot see synonyms or paraphrase; that is what the
   optional embeddings are for.
 - Clustering is greedy and threshold-based (cosine ≥ 0.15 joins a
-  cluster — tuned on a ~45-note corpus; 0.30 left almost everything
-  a singleton, 0.10 over-merged into grab-bags). Re-tune the
-  threshold in `ml/search.py` if the clusters stop being useful.
+  cluster — tuned on this corpus; 0.30 left almost everything a
+  singleton, 0.10 over-merged into grab-bags); with 44 notes the
+  clusters are small and sometimes obvious. Re-tune the threshold
+  in `ml/search.py` if they stop being useful.
 - Conflict detection is a heuristic (similar topic + disjoint tags
   + a negation marker). It flags things for you to review; it
   never decides a contradiction on its own.

@@ -11,6 +11,10 @@ JSON API backed by the same ML code the brain already ships:
   GET /api/notes/<stem>     -> one note's Markdown text
   GET /api/knows           -> "What Muse knows": topics + areas + coverage
   GET /api/profile         -> the signed-in profile (name + demo flag)
+  GET /api/insights        -> ML insights: entities, quality, bridges,
+                              suggested tags (ml/insights.py)
+  GET /api/muse-features   -> Muse surfaces + how much of each this
+                              brain models (docs/muse-features.md)
   Any other path            -> the file itself, from the repo root
 
 Everything runs on this machine. No account, no cloud, no telemetry,
@@ -108,12 +112,23 @@ class BrainHandler(SimpleHTTPRequestHandler):
         elif parsed.path == "/api/profile":
             from scan import load_profile
             _json(self, load_profile())
-        elif parsed.path == "/api/knows":
+        elif parsed.path in ("/api/knows", "/api/insights",
+                             "/api/muse-features"):
             from ml.search import Index as _Idx, load_corpus as _lc
             from scan import build_graph as _bg, build_knows as _bk
+            from scan import _insights as _ins
             _docs = _lc()
             _inc, _br, _or = _bg(_docs)
-            _json(self, _bk(_docs, _inc, _Idx(_docs).clusters()))
+            _idx = _Idx(_docs)
+            _insights = _ins(_docs, _idx)
+            if parsed.path == "/api/insights":
+                _json(self, _insights or {"error": "insights unavailable"})
+            elif parsed.path == "/api/muse-features":
+                _knows = _bk(_docs, _inc, _idx.clusters(), _insights)
+                _json(self, {"surfaces": _knows["surfaces"],
+                             "coverage": _knows["coverage"]})
+            else:
+                _json(self, _bk(_docs, _inc, _idx.clusters(), _insights))
         elif parsed.path.startswith("/api/notes/"):
             stem = parsed.path.rsplit("/", 1)[-1]
             doc = next((d for d in docs if d["stem"] == stem), None)
