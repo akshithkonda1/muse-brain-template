@@ -65,6 +65,15 @@ export interface ProfileData {
   demo: boolean;
 }
 
+export interface InsightData {
+  entities: {name: string; mentions: number; notes: string[]}[];
+  bridges: {stem: string; betweenness: number; degree: number}[];
+  quality: Record<string, {quality: number; stale: boolean; flags: string[]}>;
+  suggested_tags: Record<string, {tag: string; neighbours: number}[]>;
+  summary: {notes: number; avg_quality: number; source_coverage_pct: number;
+    stale: number; quiet: number; source_needed: number};
+}
+
 export interface KnowsTopic {
   stem: string;
   title: string;
@@ -78,12 +87,27 @@ export interface KnowsTopic {
   links: string[];
   incoming: string[];
   cluster: {index: number; label: string} | null;
+  surface: string;
+  type: string;
+  status: string;
+  quality: number | null;
+  stale: boolean;
+  flags: string[];
+  bridge: number;
+  entities: string[];
+  suggested_tags: string[];
 }
 
 export interface KnowsData {
   topics: KnowsTopic[];
-  areas: {tag: string; label: string; count: number; with_source: number; topics: string[]}[];
-  coverage: {total: number; with_source: number; source_needed: number; linked: number; quiet: number};
+  areas: {tag: string; label: string; count: number; with_source: number;
+    avg_quality: number | null; topics: string[]}[];
+  surfaces: {key: string; label: string; blurb: string; count: number;
+    with_source: number; topics: string[]}[];
+  coverage: {total: number; with_source: number; source_needed: number;
+    linked: number; quiet: number; source_coverage_pct: number;
+    avg_quality: number | null; stale: number;
+    surfaces_modelled: number; surfaces_total: number};
 }
 
 export const BRAIN: BrainData = brainData as unknown as BrainData;
@@ -96,7 +120,13 @@ export const PROFILE: ProfileData =
 /** "What Muse knows": topics + areas + coverage, generated from the notes. */
 export const KNOWS: KnowsData =
   (brainData as unknown as {knows?: KnowsData}).knows ??
-  {topics: [], areas: [], coverage: {total: 0, with_source: 0, source_needed: 0, linked: 0, quiet: 0}};
+  {topics: [], areas: [], surfaces: [], coverage: {total: 0, with_source: 0,
+    source_needed: 0, linked: 0, quiet: 0, source_coverage_pct: 0,
+    avg_quality: null, stale: 0, surfaces_modelled: 0, surfaces_total: 0}};
+
+/** ML insights (entities, bridges, quality) from the snapshot. */
+export const INSIGHTS: InsightData | null =
+  (brainData as unknown as {insights?: InsightData}).insights ?? null;
 
 export const NOTE_BY_STEM: Record<string, NoteData> = Object.fromEntries(
   BRAIN.notes.map(n => [n.stem, n]),

@@ -51,10 +51,12 @@ def main() -> int:
     # don't match the app's SuggestionData shape).
     def _stem(x):
         return x["stem"] if isinstance(x, dict) else x
+    insights = scan._insights(docs, idx)
     data = {
         "generated": datetime.now(timezone.utc).isoformat(),
         "profile": scan.load_profile(),
-        "knows": scan.build_knows(docs, incoming, clusters),
+        "knows": scan.build_knows(docs, incoming, clusters, insights),
+        "insights": insights,
         "source": "Markdown brain (notes/ + wiki/) via scan.py + ml/search.py",
         "notes": [
             {

@@ -129,6 +129,21 @@ structure, not decoration:
   area, with degree bars. Every note stem on disk appears in the map
   (the test suite checks this).
 
+## Muse surfaces + ML insights (Dec 27, 2026)
+
+Same tokens, no new palette. The sidebar gains a **Muse
+surfaces** list (accent square marker; a surface with zero notes
+is faded with a dashed marker — a named gap, not hidden) and a
+**Bridges & quality** card. On the graph, a **bridge** note
+(betweenness ≥ 0.05) gets a dotted accent outer ring and a
+**stale** note a dashed amber core stroke; both are in the
+legend, and quality/bridge appear in the hover tooltip, the
+reader's ML-insights section, and What-Muse-knows topics as
+small quality badges (good/warn/bad tokens). Stats add source
+coverage and average quality. **Export artifact** downloads the
+whole dashboard as one standalone HTML file — the artifact is
+the same premium surface, not a lesser copy.
+
 ## What never changes
 
 - The map is generated from the real notes. Every node/edge/cluster

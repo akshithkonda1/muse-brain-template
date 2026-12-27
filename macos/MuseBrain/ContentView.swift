@@ -118,6 +118,20 @@ struct ContentView: View {
                 Text("Search — BM25, offline")
             }
 
+            Section("Muse surfaces") {
+                Text("What Muse can build, track, share and automate — and how much of it this brain models. Faded is a named gap.")
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach(store.knowsSurfaces(), id: \.key) { surface in
+                    HStack {
+                        Text(surface.label).font(.headline)
+                        Spacer()
+                        Text("\(surface.count) · \(surface.withSource) sourced")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .opacity(surface.count == 0 ? 0.45 : 1)
+                }
+            }
+
             Section("What Muse knows") {
                 Text("Your digital copy — what Muse knows about you, with the sources to check it. Tap an area, then a topic.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -162,6 +176,8 @@ struct ContentView: View {
                 LabeledContent("Links", value: "\(totalLinks)")
                 LabeledContent("Clusters", value: "\(store.clusters.count)")
                 LabeledContent("Orphans", value: "\(store.orphans.count)")
+                LabeledContent("Surfaces modelled",
+                               value: "\(store.knowsSurfaces().filter { $0.count > 0 }.count)/10")
             }
 
             Section("Tags") {

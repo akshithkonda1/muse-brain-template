@@ -55,6 +55,7 @@ AREAS = [
     ("rules", "Rules", "rules", "*.md", False),
     ("skills", "Skills", "skills", "SKILL.md", True),
     ("templates", "Templates", "templates", "*.md", False),
+    ("docs", "Docs", "docs", "*.md", False),
     ("ml", "ML — local-first", "ml", "*.py", False),
     ("scripts", "Scripts", "scripts", "*.py", False),
     ("root", "Root docs", ".", None, False),
@@ -160,10 +161,23 @@ def ml_reports():
 
         docs = load_corpus()
         if not docs:
-            return {"clusters": [], "suggest_links": [],
+            return {"clusters": [], "suggest_links": [], "insights": None,
                     "duplicates": [], "conflicts": [], "error": "no docs"}
         idx = Index(docs)
+        insights = None
+        try:
+            from ml.insights import insights_report
+            _inc = defaultdict(list)
+            _stems = {d["stem"] for d in docs}
+            for d in docs:
+                for t in d.get("links", []):
+                    if t in _stems:
+                        _inc[t].append(d["stem"])
+            insights = insights_report(docs, idx, _inc)
+        except Exception:
+            insights = None
         return {
+            "insights": insights,
             "clusters": idx.clusters(),
             "suggest_links": [{"a": s["a"]["stem"], "b": s["b"]["stem"],
                                "cosine": s["cosine"],
@@ -175,6 +189,7 @@ def ml_reports():
         }
     except Exception as exc:  # ML must never block the map
         return {"clusters": [], "suggest_links": [], "duplicates": [],
+                "insights": None,
                 "conflicts": [], "error": f"ML unavailable ({exc})"}
 
 
@@ -265,6 +280,13 @@ def render(files, incoming, broken, ml, now_str, now_ts):
     L.append(f"- Pages marked `[source needed]`: **{len(need_source)}**")
     L.append(f"- Notes/wiki/memory pages with no source line: "
              f"**{len(no_source)}**")
+    _ins = ml.get("insights") or {}
+    _sum = _ins.get("summary") or {}
+    if _sum:
+        L.append(f"- ML insights: avg quality **{_sum.get('avg_quality')}**, "
+                 f"source coverage **{_sum.get('source_coverage_pct')}%**, "
+                 f"**{_sum.get('stale')}** stale, **{_sum.get('quiet')}** quiet "
+                 "(`python3 -m ml.insights --all`)")
     L.append("")
     if ml.get("error"):
         L.append(f"> ML reports unavailable this run: {ml['error']} "
@@ -291,7 +313,7 @@ def render(files, incoming, broken, ml, now_str, now_ts):
         members = sorted(_knows_areas[tag],
                          key=lambda f: -degree[Path(f["rel"]).stem])
         with_src = sum(1 for f in members if f["sources"])
-        L.append(f"- **{tag.title()}** — {len(members)} note"
+        L.append(f"- **{scan_mod.AREA_LABELS.get(tag, tag.title())}** — {len(members)} note"
                  f"{'s' if len(members) != 1 else ''} "
                  f"({with_src} with a source trail): " +
                  ", ".join(f"`[[{Path(f['rel']).stem}]]`" for f in members[:5]) +
@@ -326,6 +348,76 @@ def render(files, incoming, broken, ml, now_str, now_ts):
              f"**{len(need_source)}** marked `[source needed]`; "
              f"**{len(no_source)}** pages with no source line at all._")
     L.append("")
+
+    # ---- Muse surfaces ----
+    L.append("## Muse surfaces — what this brain models")
+    L.append("")
+    L.append("> Muse is more than memory: it builds Spaces, tracks "
+             "goals, writes a Feed, shares through connections, and "
+             "runs automations (see `docs/muse-features.md`). Every "
+             "note is grouped into one surface; a surface at zero is "
+             "a named gap, not a guess.")
+    L.append("")
+    _surface_of = {}
+    for f in notes:
+        _meta = scan_mod.parse_frontmatter(f["text"])
+        _surface_of[Path(f["rel"]).stem] = scan_mod.surface_for(
+            _meta, f["tags"])
+    for key, label, blurb in scan_mod.MUSE_SURFACES:
+        members = [f for f in notes
+                   if _surface_of[Path(f["rel"]).stem] == key]
+        with_src = sum(1 for f in members if f["sources"])
+        L.append(f"- **{label}** — {len(members)} note"
+                 f"{'s' if len(members) != 1 else ''} "
+                 f"({with_src} sourced). {blurb}." +
+                 (": " + ", ".join(
+                     f"`[[{Path(f['rel']).stem}]]`"
+                     for f in members[:5]) if members else
+                  " _Nothing filed yet._"))
+    L.append("")
+
+    # ---- ML insights ----
+    if _ins:
+        L.append("## ML insights — bridges, quality, entities")
+        L.append("")
+        L.append(f"Avg quality **{_sum.get('avg_quality')}** · source "
+                 f"coverage **{_sum.get('source_coverage_pct')}%** · "
+                 f"{_sum.get('stale')} stale · {_sum.get('quiet')} quiet. "
+                 "Quality = source (35) + links (25) + substance (20) "
+                 "+ freshness (20) — a review prompt, not a verdict.")
+        L.append("")
+        if _ins.get("bridges"):
+            L.append("**Bridges** (betweenness — load-bearing notes "
+                     "connecting separate parts of the brain):")
+            L.append("")
+            for b in _ins["bridges"][:8]:
+                L.append(f"- `[[{b['stem']}]]` — betweenness "
+                         f"{b['betweenness']}, {b['degree']} links")
+            L.append("")
+        _low = sorted((_ins.get("quality") or {}).values(),
+                      key=lambda q: q["quality"])[:8]
+        if _low:
+            L.append("**Lowest quality — review first:**")
+            L.append("")
+            for q in _low:
+                L.append(f"- {q['quality']} `[[{q['stem']}]]` "
+                         f"({', '.join(q['flags']) or 'ok'})")
+            L.append("")
+        if _ins.get("entities"):
+            L.append("**Top entities:** " + " · ".join(
+                f"{e['name']} ({len(e['notes'])})"
+                for e in _ins["entities"][:12]))
+            L.append("")
+        if _ins.get("suggested_tags"):
+            L.append(f"**Suggested tags** for "
+                     f"{len(_ins['suggested_tags'])} notes "
+                     "(from nearest neighbours; human-owned):")
+            L.append("")
+            for stem, picks in list(
+                    _ins["suggested_tags"].items())[:10]:
+                L.append(f"- `[[{stem}]]`: " + ", ".join(
+                    f"#{x['tag']}" for x in picks))
+            L.append("")
 
     # ---- Hubs ----
     L.append("## Hubs — the most-connected notes")

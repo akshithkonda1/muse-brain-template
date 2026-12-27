@@ -280,3 +280,119 @@ def test_no_passwords_or_secrets_in_repo():
             if secret_re.search(text):
                 bad.append(str(path))
     assert not bad, bad
+
+
+# --- Muse features + insights + artifact export (Dec 27, 2026) ----
+
+def test_muse_surfaces_modelled_in_knows():
+    """Knows groups by Muse surface; zero-note surfaces stay visible."""
+    _html, data = _dashboard_data()
+    knows = data["knows"]
+    keys = [s["key"] for s in knows["surfaces"]]
+    assert keys == ["memory", "people", "goals", "spaces", "feed",
+                    "connections", "chats", "skills", "automation",
+                    "devices"]
+    assert sum(s["count"] for s in knows["surfaces"]) == len(knows["topics"])
+    assert knows["coverage"]["surfaces_total"] == 10
+    for topic in knows["topics"]:
+        assert topic["surface"] in keys
+        assert topic["quality"] is None or 0 <= topic["quality"] <= 100
+
+
+def test_frontmatter_surface_wins_over_tags():
+    import scan
+
+    meta = scan.parse_frontmatter(
+        "---\ntype: goal\nsurface: goals\nstatus: active\n---\n# T\n")
+    assert meta == {"type": "goal", "surface": "goals",
+                    "status": "active"}
+    assert scan.surface_for(meta, ["people"]) == "goals"
+    assert scan.surface_for({}, ["spaces"]) == "spaces"
+    assert scan.surface_for({}, []) == "memory"
+    assert scan.parse_frontmatter("# No frontmatter\n") == {}
+
+
+def test_ml_insights_report():
+    """Entities, quality, bridges, suggested tags, change diffing."""
+    from ml.insights import (bridges, build_snapshot, diff_snapshots,
+                             entities_across, extract_entities,
+                             insights_report, quality_scores)
+    from ml.search import Index, load_corpus
+    from collections import defaultdict
+
+    docs = load_corpus()
+    idx = Index(docs)
+    incoming = defaultdict(list)
+    stems = {d["stem"] for d in docs}
+    for d in docs:
+        for t in d["links"]:
+            if t in stems:
+                incoming[t].append(d["stem"])
+    report = insights_report(docs, idx, incoming)
+    assert report["summary"]["notes"] == len(docs)
+    assert 0 <= report["summary"]["source_coverage_pct"] <= 100
+    assert set(report["quality"]) == stems
+    for b in report["bridges"]:
+        assert 0 < b["betweenness"] <= 1
+    assert extract_entities("Met Jordan Lee in Springfield. NOT this.")
+    assert "NOT" not in extract_entities("NOT a name. Jordan Lee was.")
+    snap = build_snapshot(docs)
+    assert diff_snapshots(snap, snap)["changed"] == []
+    changed = dict(snap)
+    first = sorted(snap)[0]
+    changed[first] = {**snap[first], "sha256": "0" * 64}
+    assert diff_snapshots(snap, changed)["changed"] == [first]
+    assert entities_across(docs) is not None
+    assert quality_scores(docs, incoming)
+    assert bridges(docs) is not None
+
+
+def test_export_artifact_standalone(tmp_path):
+    """Clone-and-export: one offline HTML artifact + manifest."""
+    import json as _json
+
+    proc = subprocess.run(
+        [sys.executable, "scripts/export-artifact.py",
+         "--out", str(tmp_path)],
+        cwd=ROOT, capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    artifact = tmp_path / "muse-brain-artifact.html"
+    html = artifact.read_text(encoding="utf-8")
+    assert "const BRAIN =" in html
+    assert 'src="http' not in html and 'href="http' not in html
+    assert "Muse surfaces" in html and "What Muse knows" in html
+    assert "Export artifact" in html
+    manifest = _json.loads(
+        (tmp_path / "artifact-manifest.json").read_text())
+    assert manifest["offline"] is True
+    assert manifest["external_assets"] == []
+    assert manifest["notes"] >= 1
+    assert (tmp_path / "ARTIFACT-README.md").exists()
+
+
+def test_muse_features_docs_templates_skill():
+    """Surface docs, templates, and skill ship in both repos."""
+    doc = (ROOT / "docs/muse-features.md").read_text()
+    for marker in ("Spaces", "Goals", "Feed", "connections",
+                   "automations", "export-artifact"):
+        assert marker.lower() in doc.lower(), marker
+    for name in ("goal", "space", "connection", "idea", "automation"):
+        text = (ROOT / f"templates/{name}.md").read_text()
+        assert "type:" in text and "surface:" in text, name
+    skill = (ROOT / "skills/muse-features/SKILL.md").read_text()
+    assert "muse-features" in skill
+    claude = (ROOT / "MUSE.md").read_text()
+    assert len(claude.splitlines()) <= 200
+    assert "muse-features" in claude
+
+
+def test_native_frontends_have_surfaces():
+    """Swift + RNW carry Muse surfaces / quality, same as dashboard."""
+    store = (ROOT / "macos/MuseBrain/BrainStore.swift").read_text()
+    assert "knowsSurfaces" in store and "func quality" in store
+    content = (ROOT / "macos/MuseBrain/ContentView.swift").read_text()
+    assert "Muse surfaces" in content
+    brain_ts = (ROOT / "windows-app/src/brain.ts").read_text()
+    assert "InsightData" in brain_ts and "surfaces" in brain_ts
+    knows = (ROOT / "windows-app/src/KnowsView.tsx").read_text()
+    assert "MUSE SURFACE" in knows

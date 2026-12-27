@@ -202,6 +202,33 @@ footer{padding:1rem 1.4rem 2.2rem;color:var(--muted);font-size:.85rem;
 .src-trail{font-size:.82rem;color:var(--muted);margin-top:.35rem}
 .src-trail b{color:var(--accent)}
 .src-needed{color:var(--warn);font-weight:700}
+
+/* ---- Muse surfaces + ML insights (docs/muse-features.md) ---- */
+.surface-row{display:flex;gap:.6rem;align-items:flex-start;width:100%;
+  background:none;border:none;padding:.42rem 0;text-align:left;cursor:pointer}
+.surface-row:hover .surface-label{color:var(--accent)}
+.surface-row.active .surface-label{color:var(--accent)}
+.surface-dot{flex:none;width:11px;height:11px;border-radius:3px;margin-top:.35rem;
+  background:var(--accent)}
+.surface-row.empty{opacity:.45}
+.surface-row.empty .surface-dot{background:var(--surface-2);border:1px dashed var(--muted)}
+.surface-label{font-weight:700;font-size:.92rem}
+.surface-meta{color:var(--muted);font-size:.82rem}
+.qbadge{display:inline-block;border:1px solid var(--line);border-radius:999px;
+  padding:.05rem .5rem;font-size:.78rem;font-weight:700;background:var(--chip)}
+.qbadge.good{color:var(--good)} .qbadge.warn{color:var(--warn)}
+.qbadge.bad{color:var(--bad)}
+#graph .node.stale circle.core{stroke:var(--warn);stroke-width:2.5;stroke-dasharray:4 2}
+#graph .node.bridge circle.bridge-ring{fill:none;stroke:var(--accent);
+  stroke-opacity:.8;stroke-width:1.6;stroke-dasharray:2 3}
+.legend .sw.stale{background:var(--surface);border:2px dashed var(--warn)}
+.legend .sw.bridge{background:none;border:2px dotted var(--accent)}
+.brand h1 .dot{background:linear-gradient(135deg,var(--accent),#14B8A6);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.card{transition:border-color .15s ease}
+.card:hover{border-color:var(--accent)}
+button:focus-visible,.chip:focus-visible,input:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -240,6 +267,7 @@ footer{padding:1rem 1.4rem 2.2rem;color:var(--muted);font-size:.85rem;
   <input id="q" type="search" placeholder="Search the brain — BM25 ranked, offline…" autocomplete="off">
   <span class="muted"><kbd>⌘K</kbd> to search</span>
   <button id="exportBtn" title="Download the graph as an SVG image">⤓ Export map</button>
+  <button id="artifactBtn" title="Download this whole brain as one standalone HTML artifact">✦ Export artifact</button>
   <button id="suggestBtn" title="Show ML link suggestions on the graph" aria-pressed="false">↔ Suggestions</button>
   <button id="themeBtn" title="Toggle dark / light">◐ Theme</button>
   <button id="resetBtn" title="Clear search and selection">Reset</button>
@@ -253,6 +281,15 @@ footer{padding:1rem 1.4rem 2.2rem;color:var(--muted);font-size:.85rem;
     <div class="card" style="margin-bottom:1.1rem">
       <h2>Hubs — start here</h2>
       <ul class="plain" id="hubList"></ul>
+    </div>
+    <div class="card" style="margin-bottom:1.1rem">
+      <h2>Muse surfaces</h2>
+      <div id="surfaceList"></div>
+      <p class="muted" style="margin:.5rem 0 0">What Muse can build, track, share and automate — and how much of it this brain models. Faded = a gap, named honestly.</p>
+    </div>
+    <div class="card" style="margin-bottom:1.1rem">
+      <h2>Bridges &amp; quality</h2>
+      <div id="insightsCard"></div>
     </div>
     <div class="card" style="margin-bottom:1.1rem">
       <h2>Clusters</h2>
@@ -289,6 +326,9 @@ footer{padding:1rem 1.4rem 2.2rem;color:var(--muted);font-size:.85rem;
         <h2>Your digital copy, by area</h2>
         <p class="muted" id="knowsSub" style="margin:.3rem 0 0">Every topic is a real note. Click one to read it — the source trail shows where each fact came from.</p>
       </div>
+      <div class="eyebrow" style="padding:0 1.2rem">By Muse surface</div>
+      <div class="knows-grid" id="knowsSurfaces"></div>
+      <div class="eyebrow" style="padding:0 1.2rem">By area</div>
       <div class="knows-grid" id="knowsAreas"></div>
       <input id="knowsQ" type="search" placeholder="Filter what Muse knows… (try a name, a project, a place)" autocomplete="off">
       <div id="knowsTopics"></div>
@@ -350,7 +390,18 @@ function colorFor(note) {
  * optional local passcode stored only on this device as a SHA-256
  * hash. Session lives in sessionStorage — closing the tab signs out. */
 const PROFILE = BRAIN.profile || {display_name: "You", demo: false};
-const KNOWS = BRAIN.knows || {topics: [], areas: [], coverage: {}};
+const KNOWS = BRAIN.knows || {topics: [], areas: [], surfaces: [], coverage: {}};
+const INSIGHTS = BRAIN.insights || null;
+const qualityOf = stem => (INSIGHTS && INSIGHTS.quality && INSIGHTS.quality[stem]) || null;
+const bridgeOf = stem => {
+  const t = knowsTopicByStem(stem);
+  return t ? (t.bridge || 0) : 0;
+};
+function qBadge(q) {
+  if (q === null || q === undefined) return "";
+  const cls = q >= 80 ? "good" : q >= 55 ? "warn" : "bad";
+  return `<span class="qbadge ${cls}" title="Note quality: source, links, substance, freshness">quality ${q}</span>`;
+}
 const SESSION_KEY = "muse-brain-session";
 const PASS_KEY = "muse-brain-passcode-hash";
 const sessionStore = (() => {
@@ -426,6 +477,7 @@ function setupLogin() {
 
 /* ---- "What Muse knows" view ---- */
 let knowsArea = null;
+let knowsSurface = null;
 function knowsTopicByStem(stem) {
   return (KNOWS.topics || []).find(t => t.stem === stem) || null;
 }
@@ -434,13 +486,28 @@ function renderKnows(filterText) {
   const topicsEl = document.getElementById("knowsTopics");
   const cov = KNOWS.coverage || {};
   document.getElementById("knowsSub").textContent =
-    (cov.total || 0) + " topics · " + (cov.with_source || 0) + " with a source trail · " +
-    (cov.source_needed || 0) + " marked [source needed] · " + (cov.quiet || 0) + " quiet notes. " +
-    "Every topic is a real note. Click one to read it — the source trail shows where each fact came from.";
+    (cov.total || 0) + " topics · " + (cov.with_source || 0) + " with a source trail (" +
+    (cov.source_coverage_pct ?? 0) + "%) · avg quality " + (cov.avg_quality ?? "—") + " · " +
+    (cov.surfaces_modelled ?? 0) + "/" + (cov.surfaces_total ?? 0) + " Muse surfaces modelled · " +
+    (cov.source_needed || 0) + " marked [source needed] · " + (cov.quiet || 0) + " quiet · " +
+    (cov.stale || 0) + " stale. Every topic is a real note — click one to read it.";
   areasEl.innerHTML = (KNOWS.areas || []).map(a =>
     `<div class="area-card${knowsArea === a.tag ? " active" : ""}" data-area="${esc(a.tag)}" role="button" tabindex="0">
       <b>${esc(a.label)}</b><span>${a.count} topic${a.count === 1 ? "" : "s"} · ${a.with_source} sourced</span>
     </div>`).join("");
+  const surfEl = document.getElementById("knowsSurfaces");
+  if (surfEl) {
+    surfEl.innerHTML = (KNOWS.surfaces || []).map(a =>
+      `<div class="area-card${knowsSurface === a.key ? " active" : ""}" data-surface="${esc(a.key)}" role="button" tabindex="0" style="${a.count ? "" : "opacity:.5"}">
+        <b>${esc(a.label)}</b><span>${a.count} topic${a.count === 1 ? "" : "s"} · ${a.with_source} sourced<br>${esc(a.blurb)}</span>
+      </div>`).join("");
+    surfEl.querySelectorAll("[data-surface]").forEach(el => {
+      el.addEventListener("click", () => {
+        knowsSurface = knowsSurface === el.dataset.surface ? null : el.dataset.surface;
+        renderKnows(document.getElementById("knowsQ").value || "");
+      });
+    });
+  }
   areasEl.querySelectorAll("[data-area]").forEach(el => {
     el.addEventListener("click", () => {
       knowsArea = knowsArea === el.dataset.area ? null : el.dataset.area;
@@ -450,6 +517,7 @@ function renderKnows(filterText) {
   const q = (filterText || "").trim().toLowerCase();
   let topics = KNOWS.topics || [];
   if (knowsArea) topics = topics.filter(t => t.area_tag === knowsArea);
+  if (knowsSurface) topics = topics.filter(t => t.surface === knowsSurface);
   if (q) topics = topics.filter(t =>
     (t.title + " " + t.excerpt + " " + t.tags.join(" ")).toLowerCase().includes(q));
   topicsEl.innerHTML = topics.length ? topics.map(t => {
@@ -459,7 +527,9 @@ function renderKnows(filterText) {
     return `<div class="knows-topic" data-open="${esc(t.stem)}">
       <h3>${esc(t.title)}</h3>
       <p>${esc(t.excerpt || "")}</p>
-      <p class="muted" style="margin:.15rem 0 0">${(t.tags || []).map(x => "#" + esc(x)).join(" ")} · ${t.degree} connections${t.cluster ? " · " + esc(t.cluster.label) : ""}</p>
+      <p class="muted" style="margin:.15rem 0 0">${(t.tags || []).map(x => "#" + esc(x)).join(" ")} · ${t.degree} connections${t.cluster ? " · " + esc(t.cluster.label) : ""} ${qBadge(t.quality)}${t.bridge >= 0.05 ? ' <span class="qbadge" title="Betweenness: this note connects separate parts of the brain">bridge</span>' : ""}${t.stale ? ' <span class="qbadge warn">stale</span>' : ""}</p>
+      ${(t.entities || []).length ? `<p class="muted" style="margin:.15rem 0 0">Mentions: ${t.entities.map(x => esc(x)).join(" · ")}</p>` : ""}
+      ${(t.suggested_tags || []).length ? `<p class="muted" style="margin:.15rem 0 0">Suggested tags: ${t.suggested_tags.map(x => "#" + esc(x)).join(" ")}</p>` : ""}
       ${src}
     </div>`;
   }).join("") : '<p class="muted" style="padding:0 1.2rem 1rem">Nothing matches — try a different word, or clear the area filter.</p>';
@@ -597,7 +667,17 @@ function openNote(stem) {
         : `<p class="src-trail"><span class="src-needed">No source on file for this note — Muse knows it, but cannot show where it came from. Check before trusting.</span></p>`) +
       `<p class="muted">Muse knows this topic from ${kt.degree} connection${kt.degree === 1 ? "" : "s"}${kt.cluster ? " in the “" + esc(kt.cluster.label) + "” cluster" : ""}. Ask about it with the search box — answers cite the note, not a guess.</p>`
     : "";
-  let body = mdRender(n.text || "") + trail;
+  const q = qualityOf(stem);
+  const kt2 = knowsTopicByStem(stem);
+  const insightHtml = q ? `<h3>ML insights — local, stdlib</h3>
+    <p>${qBadge(q.quality)} <span class="muted">${q.words} words · ${q.degree} connections` +
+    (q.age_days !== null && q.age_days !== undefined ? ` · edited ${q.age_days}d ago` : "") +
+    ((q.flags || []).length ? ` · flags: ${q.flags.map(x => esc(x)).join(", ")}` : " · no flags") + `</span></p>` +
+    (kt2 && kt2.bridge >= 0.05 ? `<p class="muted">Bridge note (betweenness ${kt2.bridge}) — it connects parts of the brain that would otherwise drift apart.</p>` : "") +
+    (kt2 && (kt2.entities || []).length ? `<p class="muted">Entities: ${kt2.entities.map(x => esc(x)).join(" · ")}</p>` : "") +
+    (kt2 && (kt2.suggested_tags || []).length ? `<p class="muted">Suggested tags (from nearest neighbours): ${kt2.suggested_tags.map(x => "#" + esc(x)).join(" ")}</p>` : "")
+    : "";
+  let body = mdRender(n.text || "") + trail + insightHtml;
   const related = (BRAIN.suggest || []).filter(x => x.a === stem || x.b === stem).slice(0, 3);
   $("#readerBody").innerHTML = body +
     (related.length ? "<h3>Worth linking</h3>" + related.map(x => {
@@ -623,6 +703,8 @@ function openNote(stem) {
     [s.links || 0, "links", ""],
     [(clusters || []).length, "clusters", "ML · TF-IDF"],
     [(BRAIN.orphans || []).length, "quiet notes", "no links yet"],
+    [((KNOWS.coverage || {}).source_coverage_pct ?? "—") + "%", "source coverage", "topics with a trail"],
+    [(KNOWS.coverage || {}).avg_quality ?? "—", "avg quality", "ML · source/links/fresh"],
   ].map(([v, l, d]) => `<div class="stat"><b>${v}</b><span>${l}</span>` +
     (d ? `<div class="delta">${d}</div>` : "") + "</div>").join("");
   const hubs = (BRAIN.hubs || [...notes].sort((a, b) => degree(b.stem) - degree(a.stem)).slice(0, 6));
@@ -634,6 +716,40 @@ function openNote(stem) {
     const li = e.target.closest("[data-open]");
     if (li) openNote(li.dataset.open);
   });
+  const surfList = document.getElementById("surfaceList");
+  if (surfList) {
+    surfList.innerHTML = (KNOWS.surfaces || []).map(a =>
+      `<button class="surface-row${a.count ? "" : " empty"}" data-surface="${esc(a.key)}">
+        <span class="surface-dot"></span>
+        <span style="flex:1;min-width:0"><span class="surface-label">${esc(a.label)}</span><br>
+        <span class="surface-meta">${a.count} topic${a.count === 1 ? "" : "s"} · ${a.with_source} sourced</span></span>
+      </button>`).join("");
+    surfList.addEventListener("click", e => {
+      const btn = e.target.closest("[data-surface]");
+      if (!btn) return;
+      knowsSurface = btn.dataset.surface;
+      showView("knows");
+    });
+  }
+  const insEl = document.getElementById("insightsCard");
+  if (insEl) {
+    if (INSIGHTS) {
+      const sum = INSIGHTS.summary || {};
+      const bridges = (INSIGHTS.bridges || []).slice(0, 5);
+      const ents = (INSIGHTS.entities || []).slice(0, 6);
+      insEl.innerHTML =
+        `<p class="muted" style="margin:.1rem 0 .5rem">Avg quality <b>${sum.avg_quality ?? "—"}</b> · source coverage <b>${sum.source_coverage_pct ?? "—"}%</b> · ${sum.stale ?? 0} stale · ${sum.quiet ?? 0} quiet</p>` +
+        (bridges.length ? `<p style="margin:.2rem 0"><b>Bridges</b> <span class="muted">(load-bearing)</span></p><ul class="plain">` +
+          bridges.map(b => `<li data-open="${esc(b.stem)}"><span class="hub-row"><span>${esc((byStem[b.stem] || {}).title || b.stem)}</span><span class="deg">${b.betweenness}</span></span></li>`).join("") + `</ul>` : "") +
+        (ents.length ? `<p class="muted" style="margin:.5rem 0 0">Top entities: ${ents.map(e => esc(e.name)).join(" · ")}</p>` : "");
+      insEl.addEventListener("click", e => {
+        const li = e.target.closest("[data-open]");
+        if (li) openNote(li.dataset.open);
+      });
+    } else {
+      insEl.innerHTML = '<p class="muted">ML insights unavailable in this build.</p>';
+    }
+  }
   const maxMembers = Math.max(1, ...clusters.map(c => c.members.length));
   $("#clusterList").innerHTML = clusters.map((c, i) => {
     const col = CLUSTER_COLORS[i % CLUSTER_COLORS.length];
@@ -692,7 +808,7 @@ function openNote(stem) {
   $("#foot").textContent =
     "Muse Brain — plain Markdown, local-first. Search is BM25 over an embedded " +
     "index; the graph is the live link map. Regenerate with python3 scan.py. " +
-    "Nothing on this page talks to the internet.";
+    "Nothing on this page talks to the internet. Export artifact downloads this brain as one standalone HTML file.";
   // Legend: cluster swatches + node/edge key.
   $("#legend").innerHTML =
     clusters.slice(0, 8).map((c, i) =>
@@ -701,6 +817,8 @@ function openNote(stem) {
     `<span><i class="sw selected"></i>selected</span>` +
     `<span><i class="sw edge"></i>wiki-link</span>` +
     `<span><i class="sw suggest"></i>ML suggestion</span>` +
+    `<span><i class="sw stale"></i>stale</span>` +
+    `<span><i class="sw bridge"></i>bridge</span>` +
     `<span class="muted">node size = connections · ring = hub (6+)</span>`;
 })();
 
@@ -834,8 +952,12 @@ function renderGraph() {
     const g = document.createElementNS(NS, "g");
     const r = 8 + Math.min(8, degree(n.stem));
     const isHub = degree(n.stem) >= 6;
+    const nq = qualityOf(n.stem);
+    const isBridge = bridgeOf(n.stem) >= 0.05;
     g.setAttribute("class", "node" +
       (isHub ? " hub" : "") +
+      (isBridge ? " bridge" : "") +
+      (nq && nq.stale ? " stale" : "") +
       ((BRAIN.orphans || []).includes(n.stem) ? " orphan" : "") +
       (n.stem === selected ? " selected" : "") +
       (vis && !vis.has(n.stem) ? " dim" : ""));
@@ -849,6 +971,12 @@ function renderGraph() {
       ring.setAttribute("stroke-opacity", "0.55");
       ring.setAttribute("stroke-width", "1.4");
       g.appendChild(ring);
+    }
+    if (isBridge) {
+      const bring = document.createElementNS(NS, "circle");
+      bring.setAttribute("class", "bridge-ring");
+      bring.setAttribute("r", r + 9);
+      g.appendChild(bring);
     }
     const c = document.createElementNS(NS, "circle");
     c.setAttribute("class", "core");
@@ -884,8 +1012,12 @@ svg.addEventListener("pointermove", e => {
   if (!node) { tooltip.style.display = "none"; return; }
   const n = byStem[node.dataset.stem];
   if (!n) return;
+  const tq = qualityOf(n.stem);
   tooltip.innerHTML = `<b>${esc(n.title)}</b><span>${degree(n.stem)} connections · ` +
-    `${(n.tags || []).map(t => "#" + t).join(" ")} · click to read</span>`;
+    `${(n.tags || []).map(t => "#" + t).join(" ")}` +
+    (tq ? ` · quality ${tq.quality}` : "") +
+    (bridgeOf(n.stem) >= 0.05 ? " · bridge" : "") +
+    ` · click to read</span>`;
   tooltip.style.display = "block";
   tooltip.style.left = Math.min(innerWidth - 300, e.clientX + 14) + "px";
   tooltip.style.top = (e.clientY + 14) + "px";
@@ -978,6 +1110,17 @@ $("#exportBtn").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "muse-brain-map.svg";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+$("#artifactBtn").onclick = () => {
+  // This page IS the artifact: one self-contained HTML file with
+  // the whole brain embedded. Download a copy of it as-is.
+  const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+  const blob = new Blob([html], {type: "text/html"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "muse-brain-artifact.html";
   a.click();
   URL.revokeObjectURL(a.href);
 };

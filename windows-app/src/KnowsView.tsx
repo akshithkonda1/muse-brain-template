@@ -27,11 +27,15 @@ export function KnowsView({
   onOpen: (stem: string) => void;
 }) {
   const [area, setArea] = useState<string | null>(null);
+  const [surface, setSurface] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const topics = useMemo(() => {
     let list = KNOWS.topics;
     if (area) {
       list = list.filter(t => t.area_tag === area);
+    }
+    if (surface) {
+      list = list.filter(t => t.surface === surface);
     }
     const q = filter.trim().toLowerCase();
     if (q) {
@@ -40,7 +44,7 @@ export function KnowsView({
       );
     }
     return list;
-  }, [area, filter]);
+  }, [area, surface, filter]);
   const cov = KNOWS.coverage;
   return (
     <ScrollView style={{flex: 1, padding: 12}}>
@@ -51,11 +55,39 @@ export function KnowsView({
         Your digital copy, by area
       </Text>
       <Text style={{fontSize: 13, color: colors.secondary, marginTop: 4, lineHeight: 19}}>
-        {cov.total} topics · {cov.with_source} with a source trail ·{' '}
-        {cov.source_needed} marked [source needed] · {cov.quiet} quiet notes.
-        Every topic is a real note — tap one to read it.
+        {cov.total} topics · {cov.with_source} with a source trail (
+        {cov.source_coverage_pct ?? 0}%) · avg quality {cov.avg_quality ?? '—'} ·{' '}
+        {cov.surfaces_modelled ?? 0}/{cov.surfaces_total ?? 0} Muse surfaces
+        modelled · {cov.quiet} quiet · {cov.stale ?? 0} stale. Every topic
+        is a real note — tap one to read it.
       </Text>
-      <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10}}>
+      <Text style={{fontSize: 11, fontWeight: '700', color: colors.secondary, marginTop: 12}}>
+        BY MUSE SURFACE
+      </Text>
+      <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6}}>
+        {(KNOWS.surfaces ?? []).map(a => (
+          <TouchableOpacity
+            key={a.key}
+            onPress={() => setSurface(surface === a.key ? null : a.key)}
+            style={{
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 999,
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+              opacity: a.count === 0 ? 0.45 : 1,
+              backgroundColor: surface === a.key ? colors.accent : colors.chipBg,
+            }}>
+            <Text style={{color: surface === a.key ? '#ffffff' : colors.text, fontSize: 12}}>
+              {a.label} · {a.count}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <Text style={{fontSize: 11, fontWeight: '700', color: colors.secondary, marginTop: 12}}>
+        BY AREA
+      </Text>
+      <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6}}>
         {KNOWS.areas.map(a => (
           <TouchableOpacity
             key={a.tag}
@@ -108,6 +140,10 @@ export function KnowsView({
           <Text style={{fontSize: 12, color: colors.secondary, marginTop: 2}}>
             {t.tags.map(x => `#${x}`).join(' ')} · {t.degree} connections
             {t.cluster ? ` · ${t.cluster.label}` : ''}
+            {t.quality !== null && t.quality !== undefined
+              ? ` · quality ${t.quality}` : ''}
+            {t.bridge >= 0.05 ? ' · bridge' : ''}
+            {t.stale ? ' · stale' : ''}
           </Text>
           {t.sources.length > 0 ? (
             <Text style={{fontSize: 12, color: colors.secondary, marginTop: 2}}>

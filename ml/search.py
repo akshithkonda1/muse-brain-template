@@ -87,6 +87,7 @@ def load_corpus():
                                  for l in LINK_RE.findall(text)}),
                 "tokens": tokenize(text),
                 "text": text,
+                "mtime": path.stat().st_mtime,
             })
     return docs
 
@@ -217,6 +218,7 @@ class Index:
                     agg[term] += weight
             label = ", ".join(t for t, _ in agg.most_common(3))
             out.append({"label": label or "(no terms)",
+                        "terms": [t for t, _ in agg.most_common(5)],
                         "members": [d["stem"] for d in c]})
         out.sort(key=lambda c: len(c["members"]), reverse=True)
         return out

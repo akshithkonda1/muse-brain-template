@@ -31,11 +31,83 @@ DASH_PATH = BRAIN / "dashboard.html"
 CANONICAL_TAGS = [
     "brain", "notes", "projects", "journal",
     "people", "places", "ideas", "goals", "money",
+    # Muse surfaces (docs/muse-features.md): the brain models what
+    # Muse can build, track, share, and automate — not just facts.
+    "spaces", "feed", "connections", "automation",
+    "devices", "chats", "skills", "connectors",
 ]
+
+# Muse's surfaces, as brain areas. A note joins a surface by its
+# frontmatter `surface:` / `type:` first, then by tag. See
+# docs/muse-features.md for what each surface is and what a note
+# about it should capture. Order = display order.
+MUSE_SURFACES = [
+    ("memory", "Memory & topics", "Durable facts, preferences, boundaries"),
+    ("people", "People & groups", "Relationship pages, ranked by closeness"),
+    ("goals", "Goals & tracking", "Outcomes, subgoals, tracked commitments"),
+    ("spaces", "Spaces & library", "Built pages, apps, documents — live state"),
+    ("feed", "Feed & ideas", "The brief, taste, acted-on ideas"),
+    ("connections", "Connections & sharing", "Muse Network, sharing rules"),
+    ("chats", "Chats & channels", "Main chat, side chats, messaging channels"),
+    ("skills", "Skills & connectors", "Playbooks and services Muse can reach"),
+    ("automation", "Automations & proactivity", "Crons, hooks, proactive editions"),
+    ("devices", "Devices & surfaces", "Paired devices, apps, widgets, voice"),
+]
+SURFACE_BY_TAG = {
+    "people": "people", "goals": "goals", "spaces": "spaces",
+    "feed": "feed", "ideas": "feed", "connections": "connections",
+    "chats": "chats", "skills": "skills", "connectors": "skills",
+    "automation": "automation", "devices": "devices",
+    "brain": "memory", "notes": "memory", "journal": "memory",
+    "projects": "spaces", "money": "goals", "places": "memory",
+}
+SURFACE_BY_TYPE = {
+    "goal": "goals", "tracked-item": "goals", "space": "spaces",
+    "artifact": "spaces", "feed-brief": "feed", "idea": "feed",
+    "person": "people", "group": "people", "connection": "connections",
+    "side-chat": "chats", "chat": "chats", "connector": "skills",
+    "skill": "skills", "automation": "automation", "cron": "automation",
+    "hook": "automation", "device": "devices", "memory-fact": "memory",
+    "topic": "memory", "project": "spaces",
+}
 
 TAG_RE = re.compile(r"#([A-Za-z][A-Za-z0-9_-]*)")
 LINK_RE = re.compile(r"\[\[([^\]|#]+)(?:#[^\]]*)?(?:\|[^\]]*)?\]\]")
 TITLE_RE = re.compile(r"^#\s+(.+?)\s*$", re.MULTILINE)
+FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---\n", re.S)
+
+
+def parse_frontmatter(text):
+    """Optional `--- key: value ---` header: type/surface/status/...
+
+    Plain `key: value` lines only (no YAML library, no nesting) —
+    enough for a note to declare what kind of Muse object it is.
+    Returns {} when absent. See templates/ for the shapes.
+    """
+    m = FRONTMATTER_RE.match(text)
+    if not m:
+        return {}
+    meta = {}
+    for line in m.group(1).splitlines():
+        if ":" in line and not line.startswith((" ", "\t", "-")):
+            key, _, value = line.partition(":")
+            meta[key.strip().lower()] = value.strip().strip("\"'")
+    return meta
+
+
+def surface_for(meta, tags):
+    """Which Muse surface a note belongs to (frontmatter wins)."""
+    meta = meta or {}
+    for key in ("surface", "type"):
+        value = str(meta.get(key, "")).strip().lower()
+        if value in SURFACE_BY_TYPE:
+            return SURFACE_BY_TYPE[value]
+        if value in {s[0] for s in MUSE_SURFACES}:
+            return value
+    for tag in tags or []:
+        if tag in SURFACE_BY_TAG:
+            return SURFACE_BY_TAG[tag]
+    return "memory"
 
 
 def normalize_target(raw: str) -> str:
@@ -54,6 +126,7 @@ def scan_notes():
         tags = sorted(set(TAG_RE.findall(text)))
         raw_links = LINK_RE.findall(text)
         links = sorted(set(normalize_target(t) for t in raw_links))
+        meta = parse_frontmatter(text)
         notes.append({
             "stem": path.stem,
             "file": path.name,
@@ -61,6 +134,8 @@ def scan_notes():
             "tags": tags,
             "links": links,
             "mtime": path.stat().st_mtime,
+            "meta": meta,
+            "surface": surface_for(meta, tags),
         })
     return notes
 
@@ -178,14 +253,18 @@ def build_search_data(notes):
                 continue
             text = path.read_text(encoding="utf-8", errors="ignore")
             title_m = TITLE_RE.search(text)
+            _tags = sorted(set(TAG_RE.findall(text)))
+            _meta = parse_frontmatter(text)
             docs.append({
                 "stem": path.stem,
                 "file": str(path.relative_to(BRAIN)),
                 "title": title_m.group(1) if title_m else path.stem,
-                "tags": sorted(set(TAG_RE.findall(text))),
+                "tags": _tags,
                 "links": sorted({normalize_target(t) for t in LINK_RE.findall(text)}),
                 "text": text,
                 "mtime": path.stat().st_mtime,
+                "meta": _meta,
+                "surface": surface_for(_meta, _tags),
             })
     try:
         sys.path.insert(0, str(BRAIN))
@@ -216,6 +295,7 @@ def build_search_data(notes):
                         for s in idx.suggest_links()],
             "duplicates": idx.duplicates(),
             "tensions": idx.conflicts(),
+            "insights": _insights(ml_docs, idx),
         }
     except Exception:
         # Fallback: plain term counts + idf, no clusters.
@@ -236,7 +316,22 @@ def build_search_data(notes):
         avgdl = sum(sum(c.values()) for c in per_doc.values()) / n
         return {"docs": docs, "idf": idf, "terms": per_doc,
                 "avgdl": round(avgdl, 2), "clusters": [], "suggest": [],
-                "duplicates": [], "tensions": []}
+                "duplicates": [], "tensions": [], "insights": None}
+
+
+def _insights(docs, idx):
+    """ml/insights.py report, or None — insights never block a scan."""
+    try:
+        from ml.insights import insights_report
+        incoming = defaultdict(list)
+        stems = {d["stem"] for d in docs}
+        for d in docs:
+            for target in d.get("links", []):
+                if target in stems:
+                    incoming[target].append(d["stem"])
+        return insights_report(docs, idx, incoming)
+    except Exception:
+        return None
 
 
 def clean_text(text: str) -> str:
@@ -389,6 +484,11 @@ AREA_LABELS = {
     "people": "People", "projects": "Projects", "money": "Money",
     "goals": "Goals", "places": "Places", "ideas": "Ideas",
     "journal": "Journal", "brain": "Brain & method", "notes": "Notes",
+    "spaces": "Spaces & library", "feed": "Feed & ideas",
+    "connections": "Connections & sharing",
+    "automation": "Automations & proactivity",
+    "devices": "Devices & surfaces", "chats": "Chats & channels",
+    "skills": "Skills & connectors", "connectors": "Skills & connectors",
 }
 
 
@@ -460,7 +560,7 @@ def _sources(text):
     return out[:3]
 
 
-def build_knows(docs, incoming, clusters):
+def build_knows(docs, incoming, clusters, insights=None):
     """The "What Muse knows" payload: topics + areas + coverage.
 
     One entry per note/wiki page: title, excerpt, source trail,
@@ -473,6 +573,15 @@ def build_knows(docs, incoming, clusters):
     for ci, c in enumerate(clusters or []):
         for m in c.get("members", []):
             cluster_of[m] = {"index": ci, "label": c.get("label", "")}
+    insights = insights or {}
+    quality = insights.get("quality") or {}
+    bridge_of = {b["stem"]: b["betweenness"]
+                 for b in insights.get("bridges") or []}
+    suggested = insights.get("suggested_tags") or {}
+    entities_of = defaultdict(list)
+    for e in insights.get("entities") or []:
+        for stem in e.get("notes", []):
+            entities_of[stem].append(e["name"])
     topics = []
     for d in docs:
         stem = d["stem"]
@@ -491,28 +600,66 @@ def build_knows(docs, incoming, clusters):
             "links": d.get("links", []),
             "incoming": sorted(incoming.get(stem, [])),
             "cluster": cluster_of.get(stem),
+            "surface": surface_for(
+                d.get("meta") or parse_frontmatter(d.get("text", "")),
+                tags),
+            "type": (d.get("meta")
+                     or parse_frontmatter(d.get("text", ""))).get(
+                         "type", ""),
+            "status": (d.get("meta")
+                       or parse_frontmatter(d.get("text", ""))).get(
+                           "status", ""),
+            "quality": (quality.get(stem) or {}).get("quality"),
+            "stale": bool((quality.get(stem) or {}).get("stale")),
+            "flags": (quality.get(stem) or {}).get("flags", []),
+            "bridge": bridge_of.get(stem, 0),
+            "entities": entities_of.get(stem, [])[:5],
+            "suggested_tags": [x["tag"] for x in suggested.get(stem, [])],
         })
     topics.sort(key=lambda t: -t["degree"])
     areas = []
     for tag in sorted({t["area_tag"] for t in topics}):
         members = [t for t in topics if t["area_tag"] == tag]
+        _q = [t["quality"] for t in members if t["quality"] is not None]
         areas.append({
             "tag": tag,
             "label": AREA_LABELS.get(tag, tag.title()),
             "count": len(members),
             "with_source": sum(1 for t in members if t["sources"]),
+            "avg_quality": round(sum(_q) / len(_q)) if _q else None,
             "topics": [t["stem"] for t in members[:8]],
         })
     areas.sort(key=lambda a: -a["count"])
+    # Muse surfaces: every surface Muse has, with how much of it
+    # this brain actually models (0 is honest — a gap, not a guess).
+    surfaces = []
+    for key, label, blurb in MUSE_SURFACES:
+        members = [t for t in topics if t["surface"] == key]
+        surfaces.append({
+            "key": key, "label": label, "blurb": blurb,
+            "count": len(members),
+            "with_source": sum(1 for t in members if t["sources"]),
+            "topics": [t["stem"] for t in members[:8]],
+        })
+    _all_q = [t["quality"] for t in topics if t["quality"] is not None]
     return {
         "topics": topics,
         "areas": areas,
+        "surfaces": surfaces,
         "coverage": {
             "total": len(topics),
             "with_source": sum(1 for t in topics if t["sources"]),
             "source_needed": sum(1 for t in topics if t["source_needed"]),
             "linked": sum(1 for t in topics if t["degree"] > 0),
             "quiet": sum(1 for t in topics if t["degree"] == 0),
+            "source_coverage_pct": round(
+                100 * sum(1 for t in topics if t["sources"])
+                / len(topics)) if topics else 0,
+            "avg_quality": round(sum(_all_q) / len(_all_q))
+            if _all_q else None,
+            "stale": sum(1 for t in topics if t["stale"]),
+            "surfaces_modelled": sum(1 for x in surfaces if x["count"]),
+            "surfaces_total": len(surfaces),
         },
     }
 
@@ -545,6 +692,7 @@ def render_dashboard(notes, tag_counts, incoming, broken, orphans, now):
             "tags": d["tags"],
             "links": d["links"],
             "text": d["text"],
+            "surface": d.get("surface", "memory"),
             "terms": data["terms"].get(d["stem"], {}),
             "docLen": sum(data["terms"].get(d["stem"], {}).values()) or 1,
         } for d in docs],
@@ -579,7 +727,9 @@ def render_dashboard(notes, tag_counts, incoming, broken, orphans, now):
         "clusterIndex": {m: ci for ci, c in enumerate(data["clusters"])
                          for m in c.get("members", [])},
         "profile": load_profile(),
-        "knows": build_knows(docs, incoming, data["clusters"]),
+        "knows": build_knows(docs, incoming, data["clusters"],
+                             data.get("insights")),
+        "insights": data.get("insights"),
         "hubs": sorted(
             ({"stem": d["stem"], "title": d["title"],
               "degree": len(d["links"]) + len(incoming.get(d["stem"], []))}
